@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GitHub Activity Tracker</title>
+    <meta
+      name="description"
+      content="Real-time GitHub activity tracking for push, pull requests, and merge events"
+    />
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <div class="container">
+      <!-- Header -->
+      <header class="header">
+        <h1>🐙 GitHub Activity Tracker</h1>
+        <p class="subtitle">Real-time webhook events</p>
+        <div class="status-bar">
+          <span class="status-indicator"></span>
+          <span id="last-updated">Auto-refreshes every 15 seconds</span>
+        </div>
+      </header>
+
+      <!-- Events Container -->
+      <main class="events-container">
+        <div id="events-list">
+          <div class="loading">Loading events...</div>
+        </div>
+      </main>
+
+      <!-- Footer -->
+      <footer class="footer">
+        <p>Webhook endpoint: <code>/webhook</code></p>
+      </footer>
+    </div>
+
+    <script>
+      // ============================================
+      // FETCH AND DISPLAY EVENTS
+      // ============================================
+      async function fetchEvents() {
+        try {
+          const response = await fetch("/events");
+          const events = await response.json();
+
+          const eventsListEl = document.getElementById("events-list");
+          const lastUpdatedEl = document.getElementById("last-updated");
+
+          // Update last refresh time
+          const now = new Date().toLocaleTimeString();
+          lastUpdatedEl.textContent = `Last updated: ${now}`;
+
+          // Handle empty events
+          if (!events || events.length === 0) {
+            eventsListEl.innerHTML = `
+                        <div class="empty-state">
+                            <span class="empty-icon">📭</span>
+                            <p>No events yet</p>
+                            <small>Push some code or create a pull request to see activity here!</small>
+                        </div>
+                    `;
+            return;
+          }
+
+          // Build events HTML
+          let eventsHTML = "";
+          events.forEach((event) => {
+            const eventHTML = formatEvent(event);
+            eventsHTML += eventHTML;
+          });
+
+          eventsListEl.innerHTML = eventsHTML;
+        } catch (error) {
+          console.error("Error fetching events:", error);
+          document.getElementById("events-list").innerHTML = `
+                    <div class="error-state">
+                        <span class="error-icon">⚠️</span>
+                        <p>Failed to load events</p>
+                        <small>Please check if the server is running</small>
+                    </div>
+                `;
+        }
+      }
+
+      // ============================================
+      // FORMAT EVENT BASED ON TYPE
+      // ============================================
+      function formatEvent(event) {
+        const timestamp = formatTimestamp(event.timestamp);
+        let icon, message, actionClass;
+
+        switch (event.action) {
+          case "push":
+            icon = "⬆️";
+            actionClass = "push";
+            message = `<strong>${event.author}</strong> pushed to <span class="branch">${event.branch}</span>`;
+            break;
+
+          case "pull_request":
+            icon = "🔀";
+            actionClass = "pull-request";
+            message = `<strong>${event.author}</strong> submitted a pull request from <span class="branch">${event.from_branch}</span> to <span class="branch">${event.to_branch}</span>`;
+            break;
+
+          case "merge":
+            icon = "✅";
+            actionClass = "merge";
+            message = `<strong>${event.author}</strong> merged branch <span class="branch">${event.from_branch}</span> to <span class="branch">${event.to_branch}</span>`;
+            break;
+
+          default:
+            icon = "📌";
+            actionClass = "unknown";
+            message = `<strong>${event.author}</strong> performed an action`;
+        }
+
+        return `
+                <div class="event-card ${actionClass}">
+                    <div class="event-icon">${icon}</div>
+                    <div class="event-content">
+                        <p class="event-message">${message}</p>
+                        <span class="event-timestamp">📅 ${timestamp}</span>
+                    </div>
+                </div>
+            `;
+      }
+
+      // ============================================
+      // FORMAT TIMESTAMP TO READABLE FORMAT
+      // ============================================
+      function formatTimestamp(isoString) {
+        const date = new Date(isoString);
+        const options = {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        };
+        return date.toLocaleDateString("en-US", options);
+      }
+
+      // ============================================
+      // INITIALIZE AND SET AUTO-REFRESH
+      // ============================================
+      // Fetch events immediately on page load
+      fetchEvents();
+
+      // Auto-refresh every 15 seconds
+      setInterval(fetchEvents, 15000);
+    </script>
+  </body>
+</html>
